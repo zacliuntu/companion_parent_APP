@@ -1,0 +1,10 @@
+# Replace the hostname after configuring DNS and verifying deployment eligibility.
+companion.example.com {
+    @client path /api/* /health
+    handle @client {
+        reverse_proxy 127.0.0.1:8765
+    }
+    handle {
+        respond "Not found" 404
+    }
+}
