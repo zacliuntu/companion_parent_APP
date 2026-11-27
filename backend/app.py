@@ -21,6 +21,7 @@ from .archive import Archive
 from .live import OpenAILive, OpenAIService, ServiceError
 from .memory import MemoryService, MemoryDenied
 from .storage import Settings, atomic, digest, now, read_json, write_json
+from .voice_design import install_voice_design
 
 
 class KeyInput(BaseModel):
@@ -46,6 +47,7 @@ class SessionInput(BaseModel):
     recording_consent: bool
     identity_disclosed: bool
     development_acknowledged: bool = False
+    approximate_voice_acknowledged: bool = False
     speech_pace: str = Field(default="normal", pattern=r"^(normal|slow)$")
 
 
@@ -104,6 +106,7 @@ def create_app(root: Path | None = None, live_factory=OpenAILive, service=None):
             task.cancel()
         if active:
             await asyncio.gather(*list(active.values()), return_exceptions=True)
+        await voice_design.close()
         archive.db.close()
 
     app = FastAPI(title="陪伴 · 本机后台", docs_url=None, redoc_url=None, lifespan=lifespan)
@@ -111,6 +114,7 @@ def create_app(root: Path | None = None, live_factory=OpenAILive, service=None):
     app.state.archive = archive
     app.state.memory = memory
     app.state.active = active
+    voice_design = install_voice_design(app, s, service, live_factory)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request, exc):
@@ -140,7 +144,7 @@ def create_app(root: Path | None = None, live_factory=OpenAILive, service=None):
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         return response
 
     def device(request):
@@ -158,6 +162,8 @@ def create_app(root: Path | None = None, live_factory=OpenAILive, service=None):
         if not profile.get("development_voice") and ((not profile.get("voice_published") and not preview) or
                 not profile.get("voice_id") or profile.get("voice_key_version") != credentials["version"]):
             raise HTTPException(409, "published_voice_required")
+        if not profile.get("development_voice") and profile.get("voice_origin") == "prompt" and not voice_design.publishable(profile):
+            raise HTTPException(409, "audition_confirmation_required")
         memory.policy()
         return credentials, profile
 
@@ -181,6 +187,7 @@ def create_app(root: Path | None = None, live_factory=OpenAILive, service=None):
     @app.put("/admin/api/key")
     async def save_key(body: KeyInput):
         try:
+            await voice_design.close()
             return s.save_key(body.key.get_secret_value())
         except ValueError:
             raise HTTPException(400, "invalid_key_input") from None
@@ -188,6 +195,7 @@ def create_app(root: Path | None = None, live_factory=OpenAILive, service=None):
     @app.delete("/admin/api/key")
     async def remove_key():
         s.remove_key()
+        await voice_design.close()
         for sid in list(active):
             stop_session(sid, "credentials_removed")
         return s.credential_status()
@@ -326,6 +334,8 @@ def create_app(root: Path | None = None, live_factory=OpenAILive, service=None):
             profile = s.profile()
             profile.update(voice_id=answer["id"], consent_id=op["consent_id"], voice_published=False,
                            voice_key_version=creds["version"], voice_origin="recording",
+                           voice_prompt="", voice_candidate_id=None, voice_audition_id=None,
+                           development_voice=False, preview_until=0,
                            creation_source="official_create_response",
                            voice_version=profile["voice_version"]+1)
             write_json(s.profile_file, profile)
@@ -363,6 +373,7 @@ def create_app(root: Path | None = None, live_factory=OpenAILive, service=None):
         if s.credentials()["version"] != creds["version"]:
             raise HTTPException(409, "credential_changed_retry_verification")
         profile.update(voice_id=body.voice_id, consent_id=body.consent_id, voice_origin="recording",
+                       voice_prompt="", voice_candidate_id=None, voice_audition_id=None,
                        creation_source="owner_confirmed_platform_ids", voice_key_version=creds["version"],
                        voice_published=False, development_voice=False, preview_until=0,
                        voice_version=profile["voice_version"]+1)
@@ -374,8 +385,10 @@ def create_app(root: Path | None = None, live_factory=OpenAILive, service=None):
     @app.post("/admin/api/voice/publish")
     async def publish_voice():
         profile = s.profile()
-        if not profile.get("voice_id") or profile.get("voice_origin") != "recording" or profile.get("voice_key_version") != s.credentials()["version"]:
+        if not profile.get("voice_id") or profile.get("voice_origin") not in ("recording", "prompt") or profile.get("voice_key_version") != s.credentials()["version"]:
             raise HTTPException(409, "voice_not_ready")
+        if profile["voice_origin"] == "prompt" and not voice_design.publishable(profile):
+            raise HTTPException(409, "audition_confirmation_required")
         # This action is an explicit owner confirmation after a preview session.
         profile["voice_published"] = True
         profile["preview_until"] = 0
@@ -399,6 +412,8 @@ def create_app(root: Path | None = None, live_factory=OpenAILive, service=None):
         try:
             _, p = ready()
             return {"server": "online", "voice": "configured", "name": p["owner_name"], "development": p["development_voice"],
+                    "voice_origin": "builtin" if p["development_voice"] else p.get("voice_origin", "recording"),
+                    "voice_version": p["voice_version"],
                     "preview": not p.get("voice_published") and not p["development_voice"]}
         except (HTTPException, MemoryDenied):
             return {"server": "online", "voice": "unavailable"}
@@ -409,12 +424,17 @@ def create_app(root: Path | None = None, live_factory=OpenAILive, service=None):
         if not body.recording_consent or not body.identity_disclosed:
             raise HTTPException(400, "consent_required")
         creds, profile = ready()
+        if not profile["development_voice"] and profile.get("voice_origin") == "prompt" and not body.approximate_voice_acknowledged:
+            raise HTTPException(409, "approximate_voice_disclosure_required")
         if (profile["development_voice"] or not profile.get("voice_published")) and not body.development_acknowledged:
             raise HTTPException(409, "development_mode_confirmation_required")
         if d["id"] in device_active:
             raise HTTPException(409, "session_already_active")
         snapshot = {k: profile[k] for k in ("persona_version", "voice_version", "voice_id", "model", "development_voice")}
         snapshot["credential_version"] = creds["version"]
+        snapshot["voice_origin"] = "builtin" if profile["development_voice"] else profile.get("voice_origin", "recording")
+        snapshot["voice_candidate_id"] = profile.get("voice_candidate_id")
+        snapshot["voice_audition_id"] = profile.get("voice_audition_id")
         snapshot["speech_pace"] = body.speech_pace
         sid = archive.create(d["id"], snapshot)
         return {"session_id": sid, "sample_rate": 24000, "development": profile["development_voice"]}

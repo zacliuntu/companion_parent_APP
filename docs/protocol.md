@@ -39,3 +39,13 @@ All record routes require the session's device credential. `/record` returns lab
 `/export` returns a private ZIP only to the authenticated device. Android lets the mother choose the destination using the system document picker. `/delete` requires the exact session ID as confirmation and rejects an active session. A tombstone is committed before source text/audio and index rows are removed; restart finishes interrupted deletion. Late `/sync` calls from the same device receive HTTP 410 and discard the deleted session's local queue. An unrelated device still receives 404. Exports already saved elsewhere are outside the server's deletion scope.
 
 `/admin/api/owner-update` publishes a time-limited, mother-visible owner statement or revokes it. Expired/revoked values are not returned to the speech model. New sessions may request `speech_pace: slow`; the backend conveys this as an instruction, whose audible effect still requires real-device evaluation.
+
+## Prompt voices and owner auditions (Harness v0.12 / R18)
+
+All calibration routes are loopback-only, require `X-Admin-Token` and reject mother device credentials. `GET /admin/api/voice-design` lists private reference/candidate/audition metadata. `POST /reference` accepts a local owner-confirmed audio file; `/reference/import` reads only the fixed private inbox WAV. These routes do not send reference audio upstream.
+
+Under `/admin/api/voice-design`, `POST /candidates` accepts a unique `request_id`, `name`, `prompt`, shared `script` and optional local `reference_id`. Same request/payload reuses the saved result across restarts; changed payload conflicts. Ambiguous creation blocks another request until `/candidates/{id}/reconcile` records the owner's platform check. Reconciled voice IDs still require actual GPT-Live audition.
+
+`POST /candidates/{id}/audition` starts one bounded background job. Poll the metadata endpoint; `GET /auditions/{id}/audio` and `/references/{id}/audio` return private WAVs using header authentication. Audio is durable before playback access. An incomplete job cannot authorize publication. `/candidates/{id}/feedback` records explicit listening/completeness/acceptance and subjective scores; `/select` binds an unpublished draft. The existing `/admin/api/voice/publish` validates current-key audition evidence for prompt voices.
+
+`GET /api/status` includes `voice_origin` and `voice_version`. `POST /api/sessions` requires `approximate_voice_acknowledged: true` for a prompt voice. This is separate from recording consent and identity disclosure; old clients that have not shown the explanation cannot silently enter this mode. Session configuration records prompt origin, candidate and audition IDs. No OpenAI or administrator credentials are exposed to the phone.

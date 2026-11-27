@@ -10,7 +10,7 @@ The native Java client owns capture, playback measurements and its durable pendi
 
 | Requirements | Implementation |
 | --- | --- |
-| R1/R3 official voice and real-time API | `backend/live.py`, official consent/sample upload, voice draft/preview/publication, no silent voice substitution |
+| R1/R3 official voice and real-time API | `backend/live.py`, official recording and prompt creation, voice draft/preview/publication, no silent voice substitution |
 | R2/R6/R7/R14 familiar companionship | Versioned owner style and address, natural prompt, initial disclosure in Android, truthful direct identity responses; real style samples still required |
 | R4/R9 complete labeled records | Original mother and AI WAV chunks, append-only events, Markdown transcript fragments, playback reports and final reconciliation |
 | R5 visual interface | Native animated sky/cloud orb driven by capture and playback, optional reduced motion |
@@ -31,8 +31,16 @@ Authenticated owner updates carry explicit publication and expiry times and can 
 
 ## Current boundaries
 
-Voice creation requires actual OpenAI project eligibility and authorized recordings. Publication is an explicit owner action after preview; API success alone is not voice similarity evidence. Explicit organization-access denial is distinguished from a generic unavailable endpoint. Definitive validation, authentication, permission and rate-limit rejections are saved as rejected and can be retried after correction. If consent registration succeeded before voice creation was rejected, the retry reuses that consent only when the key version, consent-file hash, name and language match. Timeouts, server failures and other ambiguous results remain unknown and require reconciliation before retrying, avoiding accidental duplicate creation. Upstream response bodies are never returned to the UI or written into operation records.
+Recording-based voice creation requires actual OpenAI project eligibility and authorized recordings. The explicitly selected R18 prompt mode creates an approximate voice without that recording workflow; it does not grant recording access or prove identity similarity. Publication is an explicit owner action after preview; API success alone is not voice similarity evidence. Explicit organization-access denial is distinguished from a generic unavailable endpoint. Definitive validation, authentication, permission and rate-limit rejections are saved as rejected and can be retried after correction. If consent registration succeeded before voice creation was rejected, the retry reuses that consent only when the key version, consent-file hash, name and language match. Timeouts, server failures and other ambiguous results remain unknown and require reconciliation before retrying, avoiding accidental duplicate creation. Upstream response bodies are never returned to the UI or written into operation records.
 
 Device enrollment currently represents one mother in this household; it is not a multi-user product. Production DNS/TLS, signing, owner conversation-reading policy, storage retention, backup encryption and target-device audio behavior remain deployment/acceptance work. This implementation uses operating-system file permissions, not a claim of full-disk encryption.
 
 Device enrollment does not require a phone number or SMS code. A contact telephone number requested by the voice provider is separate from APP device authorization and any provider account-verification flow.
+
+## Prompt voice calibration (R18)
+
+`backend/voice_design.py` owns private references, immutable candidate descriptions, idempotent creation, GPT-Live auditions and owner feedback. Creation sends only the description, name and test script. Local FFmpeg decoding is bounded to 90 seconds and allows only the pipe protocol; NumPy estimates pitch/activity/volume locally. It does not perform speaker identification. Reference audio, metrics, actual voice IDs and listening reports are private configuration, never searchable memory.
+
+Audition jobs use the real candidate ID, preserve its description in GPT-Live instructions and provide a fixed script at session startup. The backend feeds generated silence, stores original received audio, checks acoustic silence after speech and closes gracefully. A 45-second capture bound, restart recovery and key-rotation invalidation prevent indefinite or stale verification. Transcript text is displayed for human completeness checks; no synthetic success or exact-word guarantee is inferred from a startup event.
+
+A completed audition for the current credential version and an explicit owner listening report are required before selecting and publishing a prompt candidate. New candidates do not replace the current voice automatically. The Android client discloses approximate origin on first use of that mode and sends its acknowledgement to the backend. Session snapshots retain origin, voice version, candidate and audition references. Both production media directions and original archives retain the existing relay and role contracts.

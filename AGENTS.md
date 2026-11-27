@@ -10,4 +10,6 @@
 - Report simulated, built, live API tested, and device tested results separately. A passing test or APK build is not mother acceptance.
 - Work serially on this chat; do not spawn other chats or agents. Do not stop unrelated processes.
 
-- Harness v0.11 / R17: devices request enrollment automatically; the owner approves once locally. Never reintroduce manual pairing-code generation, input, or scanning. Only explicitly approved devices can access media or archives. Device secrets remain internal, and the server stores hashes only.
+- Harness v0.12 / R17: devices request enrollment automatically; the owner approves once locally. Never reintroduce manual pairing-code generation, input, or scanning. Only explicitly approved devices can access media or archives. Device secrets remain internal, and the server stores hashes only.
+
+- R18: prompt-designed approximate voices are an explicitly supported mode. Keep their provenance distinct from recording-derived voices. Use official prompt creation and GPT-Live directly; reference audio stays local. Require a complete current-key audition and owner listening feedback before selection/publication. Calibration materials stay under `.local/voice-calibration/`, outside memory and Git. Never claim pitch measurements establish voice identity or cloning accuracy.

@@ -179,10 +179,12 @@ public final class MainActivity extends Activity {
                 syncPending();JSONObject status=call("/api/status",null);
                 if(!status.optString("voice").equals("configured")){offline("家中电脑已连接，语音服务暂未就绪");return;}
                 runOnUiThread(()->name.setText(status.optString("name","儿子")+" · 陪伴"));
-                if(status.optBoolean("development")||status.optBoolean("preview")){
-                    runOnUiThread(()->new AlertDialog.Builder(this).setTitle(status.optBoolean("development")?"开发联调":"本人声音试听")
-                        .setMessage(status.optBoolean("development")?"目前使用内置声音，还不是儿子的声音。是否继续测试？":"这是待确认发布的本人声音，请试听音色与说话方式。")
-                        .setNegativeButton("取消",(d,w)->reset()).setPositiveButton("继续",(d,w)->io.execute(()->connectLive(true))).show());
+                boolean approximate=status.optString("voice_origin").equals("prompt");
+                boolean preview=status.optBoolean("development")||status.optBoolean("preview");
+                if(preview||(approximate&&!preferences.getBoolean("approximateVoiceUnderstood",false))){
+                    runOnUiThread(()->new AlertDialog.Builder(this).setTitle(status.optBoolean("development")?"开发联调":approximate?"熟悉的语气，陪你聊聊":"声音试听")
+                        .setMessage(status.optBoolean("development")?"目前使用内置声音，还不是儿子的声音。是否继续测试？":approximate?"这是儿子设置的近似声音，由文字设计，并非他的录音复刻。日常聊天会沿用你们熟悉的称呼和语气。":"这是待确认发布的本人声音，请试听音色与说话方式。")
+                        .setNegativeButton("取消",(d,w)->reset()).setPositiveButton("继续",(d,w)->{if(approximate)preferences.edit().putBoolean("approximateVoiceUnderstood",true).apply();io.execute(()->connectLive(preview));}).show());
                 }else connectLive(false);
             }catch(Exception e){offline("暂时连接不到家中电脑，请稍后重试");}
         });
@@ -190,7 +192,7 @@ public final class MainActivity extends Activity {
     private void connectLive(boolean development){
         try{
             if(!foreground||destroyed){runOnUiThread(this::reset);return;}
-            JSONObject created=call("/api/sessions",new JSONObject().put("recording_consent",true).put("identity_disclosed",true).put("development_acknowledged",development).put("speech_pace",preferences.getBoolean("slowSpeech",false)?"slow":"normal"));
+            JSONObject created=call("/api/sessions",new JSONObject().put("recording_consent",true).put("identity_disclosed",true).put("development_acknowledged",development).put("approximate_voice_acknowledged",preferences.getBoolean("approximateVoiceUnderstood",false)).put("speech_pace",preferences.getBoolean("slowSpeech",false)?"slow":"normal"));
             sid=created.getString("session_id");ending=false;muted=false;generation.incrementAndGet();
             Request req=request("/api/sessions/"+sid+"/live").build();String session=sid;
             socket=http.newWebSocket(req,new WebSocketListener(){

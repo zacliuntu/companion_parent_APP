@@ -4,9 +4,9 @@ An Android companion for a mother to talk with her son's AI twin, with real-time
 
 本项目用于新加坡的私人家庭陪伴，母亲位于新加坡。后台仍运行在用户指定的电脑；实际主机所在地、外网入口与供应商账户资格需要分别核验。
 
-首个开发版本包含原生 Android 客户端、Python 本机后台、本机管理页面、官方 GPT-Live 媒体转发、OpenAI 本人录音声音创建流程，以及断线后的档案补传。
+首个开发版本包含原生 Android 客户端、Python 本机后台、本机管理页面、官方 GPT-Live 媒体转发、OpenAI 文字设计近似声音与本人录音复刻流程、本机试听标定，以及断线后的档案补传。
 
-**开发状态：** 代码和模拟测试不代表真实声音或新加坡网络已验收。使用本人声音需要项目资格、API 密钥、本人授权录音与样本，以及本人和母亲试听。首次配置以前，应用会明确显示服务未就绪。
+**开发状态：** 代码和模拟测试不代表真实声音或新加坡网络已验收。文字设计模式可先创建近似候选并通过 GPT-Live 试听；录音复刻模式仍需要项目资格、本人授权录音与样本。两种模式均须试听评价，近似声音不能宣称本人克隆。首次配置以前，应用会明确显示服务未就绪。
 
 ## 在电脑上启动
 
@@ -23,7 +23,7 @@ python3 -m venv .venv
 
 1. 在“语音服务设置”的 **OpenAI API Key** 输入框中填写自己的密钥，保存后测试连接。完整密钥不会回显，保存成功不等于语音和自定义声音已验证。
 2. 填写真实称呼和与母亲交谈的习惯。开发联调可明确启用内置声，它不能作为本人声音验收结果。
-3. 获取官方授权声明，上传本人授权录音和参考录音；创建成功后开启 10 分钟试听窗口，使用 Android 试听，再确认发布。
+3. 选择“文字设计的近似声音”：编辑描述、可选上传本人参考录音、创建候选、生成 GPT-Live 试听并回听；保存评价、选用并发布。参考音频只在本机分析，不上传 OpenAI。具体方法见[声音标定](docs/voice-calibration.md)。有录音权限时，也可选择本人录音复刻并按官方授权流程创建。
 4. 首次帮助母亲在 Android 的“连接与显示设置”填写后台 HTTPS 地址。手机自动申请连接后，在本机管理页点击“允许这部手机”；无需生成、复制、输入或扫描配对码。手机不填写 API 密钥。
 5. 历史文件只有经本人明确授权后才进入检索。母亲与 AI 的已有聊天可在同一已获允许的设备的会话范围内检索，标明其来源是 APP 交流。
 
@@ -72,6 +72,6 @@ python3 tools/check_publish.py --staged
 python3 tools/check_publish.py --history
 ```
 
-测试使用虚构身份、合成音频和模拟供应商，不需要真实密钥。真实 API、声音相似度、母亲实际 Android 设备、长时间回声/打断表现与新加坡网络必须单独验收。详细实现、协议和待验证项见 [架构](docs/architecture.md)、[通信与归档](docs/protocol.md)、[验收记录](docs/validation.md)。
+测试使用虚构身份、合成音频和模拟供应商，不需要真实密钥。真实 API、声音效果、母亲实际 Android 设备、长时间回声/打断表现与新加坡网络分别验收；文字声音创建和 GPT-Live 有声试听的当前证据见验收记录。详细实现、协议和待验证项见 [架构](docs/architecture.md)、[通信与归档](docs/protocol.md)、[验收记录](docs/validation.md)。
 
 官方接入依据：[GPT-Live WebSockets](https://developers.openai.com/api/docs/guides/voice-websockets?api=live)、[会话管理](https://developers.openai.com/api/docs/guides/live-conversations)、[委派](https://developers.openai.com/api/docs/guides/live-delegation)、[自定义声音](https://developers.openai.com/api/docs/guides/custom-voices)。
