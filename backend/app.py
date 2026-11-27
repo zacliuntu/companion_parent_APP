@@ -299,17 +299,26 @@ def create_app(root: Path | None = None, live_factory=OpenAILive, service=None):
         for upload in (consent, sample):
             data = await upload.read(10*1024*1024+1)
             mime = (upload.content_type or '').split(';')[0]
-            if not data or len(data) > 10*1024*1024 or mime not in ("audio/wav", "audio/x-wav", "audio/mpeg", "audio/mp4", "audio/webm", "audio/flac"):
+            if not data or len(data) > 10*1024*1024 or mime not in ("audio/wav", "audio/x-wav", "audio/mpeg", "audio/mp4", "audio/webm", "audio/flac", "audio/ogg", "audio/aac"):
                 raise HTTPException(400, "unsupported_or_oversize_recording")
             files.append((upload.filename or "recording.wav", data, mime))
-        op = {"id": uuid.uuid4().hex, "state": "running", "key_version": creds["version"], "started_at": now()}
+        op = {"id": uuid.uuid4().hex, "state": "running", "stage": "consent_creation",
+              "key_version": creds["version"], "started_at": now(),
+              "consent_sha256": digest(files[0][1]), "name": name[:80], "language": language[:20]}
+        # A rejected voice creation may already have a successfully registered consent.
+        # Reuse it only for the same key version, consent bytes, name and language.
+        if previous.get("state") == "rejected" and previous.get("consent_id") and all(
+                previous.get(k) == op[k] for k in ("key_version", "consent_sha256", "name", "language")):
+            op["consent_id"] = previous["consent_id"]
         write_json(s.private/"voice-operation.json", op)
         for label, file in zip(("consent", "sample"), files):
             atomic(s.private/"voice-recordings"/op["id"]/label, file[1])
         try:
-            answer = await service.request(creds["key"], "POST", "/audio/voice_consents",
-                 data={"name": name[:80], "language": language[:20]}, files={"recording": files[0]})
-            op["consent_id"] = answer["id"]
+            if not op.get("consent_id"):
+                answer = await service.request(creds["key"], "POST", "/audio/voice_consents",
+                     data={"name": op["name"], "language": op["language"]}, files={"recording": files[0]})
+                op["consent_id"] = answer["id"]
+            op["stage"] = "voice_creation"
             write_json(s.private/"voice-operation.json", op)
             answer = await service.request(creds["key"], "POST", "/audio/voices",
                  data={"type": "audio_sample", "name": name[:80], "consent": op["consent_id"]}, files={"audio_sample": files[1]})
@@ -322,7 +331,11 @@ def create_app(root: Path | None = None, live_factory=OpenAILive, service=None):
             write_json(s.profile_file, profile)
             write_json(s.private/"voice-operation.json", op)
             return {"created": True, "voice_id": answer["id"], "published": False}
-        except Exception:
+        except Exception as exc:
+            if isinstance(exc, ServiceError) and exc.status in (400, 401, 403, 404, 413, 415, 422, 429):
+                op.update(state="rejected", error=exc.code, http_status=exc.status)
+                write_json(s.private/"voice-operation.json", op)
+                raise
             op["state"] = "unknown"
             write_json(s.private/"voice-operation.json", op)
             raise ServiceError("voice_operation_unconfirmed_check_platform") from None

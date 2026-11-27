@@ -31,7 +31,7 @@ Authenticated owner updates carry explicit publication and expiry times and can 
 
 ## Current boundaries
 
-Voice creation requires actual OpenAI project eligibility and authorized recordings. Publication is an explicit owner action after preview; API success alone is not voice similarity evidence. An interrupted voice-creation operation is marked unknown and must be reconciled before retrying, avoiding accidental duplicate creation.
+Voice creation requires actual OpenAI project eligibility and authorized recordings. Publication is an explicit owner action after preview; API success alone is not voice similarity evidence. Explicit organization-access denial is distinguished from a generic unavailable endpoint. Definitive validation, authentication, permission and rate-limit rejections are saved as rejected and can be retried after correction. If consent registration succeeded before voice creation was rejected, the retry reuses that consent only when the key version, consent-file hash, name and language match. Timeouts, server failures and other ambiguous results remain unknown and require reconciliation before retrying, avoiding accidental duplicate creation. Upstream response bodies are never returned to the UI or written into operation records.
 
 Device enrollment currently represents one mother in this household; it is not a multi-user product. Production DNS/TLS, signing, owner conversation-reading policy, storage retention, backup encryption and target-device audio behavior remain deployment/acceptance work. This implementation uses operating-system file permissions, not a claim of full-disk encryption.
 

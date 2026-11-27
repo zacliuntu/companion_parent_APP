@@ -6,7 +6,8 @@ The user corrected the mother's location and intended project use to Singapore o
 
 | Check | Evidence / result |
 | --- | --- |
-| Python backend | 41 automated tests passed using temporary files, synthetic audio, fictional identities and a simulated GPT-Live service |
+| Python backend | 53 automated tests passed using temporary files, synthetic audio, fictional identities and a simulated GPT-Live service |
+| Voice creation failures | Tests distinguish explicit organization denial from generic 404, keep upstream bodies private, allow retries after definite rejection, reuse a successful consent, reject reuse after key/recording changes, and retain the reconciliation gate for ambiguous results; management JavaScript syntax checked |
 | Media/archives | Tests verify both directions, original PCM bytes, save-before-forward, explicit role labels, playback reconciliation, sequence gaps, conflicting duplicates, restart recovery and replay without another model request |
 | Credentials/permissions | Tests verify write-only status, private file mode, rotation invalidating old results, no environment fallback after removal, separate administrator/device access and denied cross-device reads |
 | Device enrollment (Harness v0.11 / R17) | Tests verify pending denial, explicit approval, repeated requests, 8-request limit, 24-hour expiry, stale approval rejection, restart persistence, same-name new-install denial, missing-state denial and active-stream termination on revocation |
@@ -20,10 +21,12 @@ The user corrected the mother's location and intended project use to Singapore o
 
 On 2026-11-27, `/v1/models` returned HTTP 200 and listed the configured GPT-Live model. A primary GPT-Live connection returned `session.started` and was closed without microphone input. This was a separately identified built-in voice connection probe, not a published owner voice. Diagnostics retained privately contain no credential value.
 
+A later validation-only `POST /v1/audio/voice_consents`, with the required recording omitted, returned HTTP 404 and explicitly stated that the organization does not have access to the endpoint. No recording was uploaded or consent/voice created. This narrows the observed blocker to organization endpoint access; the grant criteria and account configuration still require provider confirmation. Read endpoints continue to return a generic 404. This result is distinct from an app-side route error or proof that the API key itself is invalid.
+
 ## Not yet verified
 
 - The owner saved the API key through the local form. Real authentication and a GPT-Live startup/close probe using a built-in development voice succeeded; no personal audio was sent. This does not validate audible responses, the media path from a real phone, or the owner’s voice.
-- Official consent-phrase and voice-consent endpoints returned HTTP 404 with this project. The precise access cause, recording-voice eligibility, actual owner voice creation/binding, language/accent quality and owner/mother listening feedback remain unresolved. No owner recording was uploaded.
+- The current organization is explicitly denied access to the voice-consent creation endpoint. Access has not been enabled, and actual owner voice creation/binding, language/accent quality and owner/mother listening feedback remain unverified. No owner recording was uploaded. The latest error-display change has not received a browser visual check because browser control timed out.
 - No physical Android device or emulator audio loop was used. Microphone/audio routing, echo cancellation, long calls, real interruption latency and device-specific recovery still need tests on the target phone.
 - The server runs on loopback only. DNS, external HTTPS access, the Singapore network path and provider regional eligibility have not been configured or accepted.
 - The first version offers complete source archives, scoped retrieval and disabling retrieval of prior conversations. Correction, export, deletion and expiring owner updates are implemented and tested. Structured automatic long-term fact extraction and configurable administrator reading permissions remain further Harness work. Reading the mother's conversations is not automatically granted to the administrator.

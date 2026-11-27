@@ -11,8 +11,9 @@ from .storage import now
 
 
 class ServiceError(Exception):
-    def __init__(self, code="voice_unavailable"):
+    def __init__(self, code="voice_unavailable", *, status=None):
         self.code = code
+        self.status = status
         super().__init__(code)
 
 
@@ -81,7 +82,21 @@ class OpenAIService:
                 result = await client.request(method, "https://api.openai.com/v1" + path,
                     headers={"Authorization": "Bearer " + key}, **kwargs)
             if not result.is_success:
-                raise ServiceError(error_code(result.status_code))
+                code = error_code(result.status_code)
+                if path in ("/audio/consent_phrases", "/audio/voice_consents", "/audio/voices"):
+                    try:
+                        error = result.json().get("error", {})
+                        message = str(error.get("message", "")).strip().lower().rstrip(".")
+                    except (ValueError, AttributeError):
+                        message = ""
+                    if result.status_code in (403, 404) and message == "your organization does not have access to this endpoint":
+                        code = "custom_voice_organization_access_required"
+                    elif result.status_code == 404:
+                        code = "custom_voice_access_unavailable"
+                    elif result.status_code in (400, 413, 415, 422):
+                        code = "voice_recording_rejected"
+                # Retain status for operation reconciliation, never the upstream body.
+                raise ServiceError(code, status=result.status_code)
             return result.json()
         except ServiceError:
             raise
