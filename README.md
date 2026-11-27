@@ -2,9 +2,11 @@
 
 An Android companion for a mother to talk with her son's AI twin, with real-time voice, authorized memories, and separately labeled transcripts and original audio stored on a family computer.
 
+本项目用于新加坡的私人家庭陪伴，母亲位于新加坡。后台仍运行在用户指定的电脑；实际主机所在地、外网入口与供应商账户资格需要分别核验。
+
 首个开发版本包含原生 Android 客户端、Python 本机后台、本机管理页面、官方 GPT-Live 媒体转发、OpenAI 本人录音声音创建流程，以及断线后的档案补传。
 
-**开发状态：** 代码和模拟测试不代表真实声音或辽宁网络已验收。使用本人声音需要项目资格、API 密钥、本人授权录音与样本，以及本人和母亲试听。首次配置以前，应用会明确显示服务未就绪。
+**开发状态：** 代码和模拟测试不代表真实声音或新加坡网络已验收。使用本人声音需要项目资格、API 密钥、本人授权录音与样本，以及本人和母亲试听。首次配置以前，应用会明确显示服务未就绪。
 
 ## 在电脑上启动
 
@@ -30,6 +32,8 @@ python3 -m venv .venv
 声音创建超时或更换同一项目的密钥后，可用“核对已有声音”填写平台中的声音 ID 与授权记录 ID。后台通过短暂的官方语音连接核对绑定，仍需试听后发布；不会自动重复创建，也不会把已存在的文字生成声当成本人录音声音。
 
 手机获准后自动显示可开始聊天，仍需主动点击开始；授权在 APP 和后台重启后保留，换机或重装重新申请。管理页可以停用设备并终止其活动连接。待审批请求最多 8 个，24 小时过期；未批准设备不能读取私人记录。
+
+APP 设备授权不要求手机号或短信验证码。供应商申请表中的联系电话及 OpenAI 自身的账户验证属于独立流程。
 
 首次从 GitHub 克隆时 `memory` 是空目录。应用运行时创建文件；不会从 GitHub 下载你的私人历史。历史内容和本地排除策略需由部署者在本机单独配置。当前家庭工程会优先使用相邻 Harness 的排除规则；其他部署可在 `.local/memory-exclusions.json` 设置相同结构的私有规则。缺少或损坏规则时检索拒绝执行，应用不会扫描其他目录补齐记忆。
 
@@ -66,6 +70,6 @@ python3 tools/check_publish.py --staged
 python3 tools/check_publish.py --history
 ```
 
-测试使用虚构身份、合成音频和模拟供应商，不需要真实密钥。真实 API、声音相似度、母亲实际 Android 设备、长时间回声/打断表现与辽宁网络必须单独验收。详细实现、协议和待验证项见 [架构](docs/architecture.md)、[通信与归档](docs/protocol.md)、[验收记录](docs/validation.md)。
+测试使用虚构身份、合成音频和模拟供应商，不需要真实密钥。真实 API、声音相似度、母亲实际 Android 设备、长时间回声/打断表现与新加坡网络必须单独验收。详细实现、协议和待验证项见 [架构](docs/architecture.md)、[通信与归档](docs/protocol.md)、[验收记录](docs/validation.md)。
 
 官方接入依据：[GPT-Live WebSockets](https://developers.openai.com/api/docs/guides/voice-websockets?api=live)、[会话管理](https://developers.openai.com/api/docs/guides/live-conversations)、[委派](https://developers.openai.com/api/docs/guides/live-delegation)、[自定义声音](https://developers.openai.com/api/docs/guides/custom-voices)。

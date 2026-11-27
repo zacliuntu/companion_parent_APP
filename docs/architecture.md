@@ -1,5 +1,7 @@
 # Implementation architecture
 
+The mother is in Singapore, and the intended use is a private family companion app in Singapore. The backend remains on the user's designated computer; its actual hosting location, external connectivity and provider account eligibility require separate deployment verification.
+
 Android communicates only with the family computer. The backend connects to the official `wss://api.openai.com/v1/live/sessions` primary media channel using the server's credential. The transport is mono PCM16, 24 kHz, with base64 audio in JSON messages. This is GPT-Live's session protocol, not the Realtime API's event protocol.
 
 The native Java client owns capture, playback measurements and its durable pending queue. Python/FastAPI owns device authentication, fixed family identity, voice configuration, scope checks, exclusions, retrieval and archival. A loopback-only management page provides the API-key input and explicit voice setup. Local management uses a separate administrator token; mother device credentials cannot manage keys or inspect other devices' sessions.
@@ -32,3 +34,5 @@ Authenticated owner updates carry explicit publication and expiry times and can 
 Voice creation requires actual OpenAI project eligibility and authorized recordings. Publication is an explicit owner action after preview; API success alone is not voice similarity evidence. An interrupted voice-creation operation is marked unknown and must be reconciled before retrying, avoiding accidental duplicate creation.
 
 Device enrollment currently represents one mother in this household; it is not a multi-user product. Production DNS/TLS, signing, owner conversation-reading policy, storage retention, backup encryption and target-device audio behavior remain deployment/acceptance work. This implementation uses operating-system file permissions, not a claim of full-disk encryption.
+
+Device enrollment does not require a phone number or SMS code. A contact telephone number requested by the voice provider is separate from APP device authorization and any provider account-verification flow.
